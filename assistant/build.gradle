@@ -38,6 +38,9 @@ android {
             jniLibs.srcDir(dirtyFragVrJniLibs.get().asFile)
             assets {
                 exclude 'uhidroot_prague/**'
+                // Kirin 980 / Linux 4.14.116 (Android 10) GLK1 v2 profile for
+                // the prebuilt payload in payload/arm64-v8a/libghostlock.so.
+                srcDir(rootProject.layout.projectDir.dir('payload/kernel_profiles'))
             }
         }
     }

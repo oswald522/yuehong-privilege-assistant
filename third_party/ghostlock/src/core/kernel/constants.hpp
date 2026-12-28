@@ -5,6 +5,12 @@
 
 #include "kernel/offset.h"
 
+// Some NDK sysroot headers expose PAGE_SIZE as a macro; drop it so the constant below
+// keeps its own definition.
+#ifdef PAGE_SIZE
+#undef PAGE_SIZE
+#endif
+
 namespace ghostlock::kernel {
     inline constexpr unsigned PAGE_SHIFT = 12;
     inline constexpr unsigned long PAGE_SIZE = 1UL << PAGE_SHIFT;

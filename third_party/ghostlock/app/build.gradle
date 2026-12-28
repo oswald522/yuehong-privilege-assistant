@@ -200,8 +200,13 @@ def prepareGhostlockAssets = tasks.register('prepareGhostlockAssets', Sync) {
     from(new File(projectDir, 'src/main/assets')) {
         into 'ghostlock'
     }
+    // Kirin 980 / Linux 4.14.116 GLK1 v2 profile for the prebuilt payload.
+    from(new File(rootProject.projectDir, 'payload/kernel_profiles/kernel_profiles')) {
+        into 'ghostlock/kernel_profiles'
+    }
     into(generatedGhostlockAssets.get().asFile)
     inputs.dir(new File(projectDir, 'src/main/assets'))
+    inputs.dir(new File(rootProject.projectDir, 'payload/kernel_profiles/kernel_profiles'))
     outputs.dir(generatedGhostlockAssets)
 }
 
@@ -279,19 +284,29 @@ tasks.register('buildGhostlockNative') {
     outputs.dir objectDir
 }
 
+// Kirin 980 / Linux 4.14.116 (Android 10) 目标使用 -4X-root 仓库提供的、
+// 与该内核 profile 配套的预编译 arm64 payload。存在时优先打包，跳过 NDK 编译；
+// 移除 payload/arm64-v8a/libghostlock.so 即回退到上游 NDK 源码编译。
+def prebuiltPayload = new File(rootProject.projectDir, 'payload/arm64-v8a/libghostlock.so')
+
 tasks.register('prepareGhostlockJniLibs', Copy) {
-    description = 'Prepare the upstream GhostLock executable for APK packaging.'
-    dependsOn 'buildGhostlockNative'
-    def output = new File(nativeBuildDir, 'ghostlock')
-    def packagedBinary = new File(generatedArm64JniLibs.get().asFile, 'libghostlock.so')
-    from output
+    description = 'Prepare the GhostLock executable for APK packaging.'
+    if (prebuiltPayload.isFile()) {
+        from prebuiltPayload
+    } else {
+        dependsOn 'buildGhostlockNative'
+        from new File(nativeBuildDir, 'ghostlock')
+    }
     into generatedArm64JniLibs
     rename { 'libghostlock.so' }
     doLast {
-        def strip = new File(ndkBinDir(), "llvm-strip${hostExeSuffix()}")
-        def code = new ProcessBuilder(strip.absolutePath, '--strip-all', packagedBinary.absolutePath)
-                .inheritIO().start().waitFor()
-        if (code != 0) throw new GradleException("llvm-strip failed with ${code}")
+        if (!prebuiltPayload.isFile()) {
+            def packagedBinary = new File(generatedArm64JniLibs.get().asFile, 'libghostlock.so')
+            def strip = new File(ndkBinDir(), "llvm-strip${hostExeSuffix()}")
+            def code = new ProcessBuilder(strip.absolutePath, '--strip-all', packagedBinary.absolutePath)
+                    .inheritIO().start().waitFor()
+            if (code != 0) throw new GradleException("llvm-strip failed with ${code}")
+        }
     }
 }
 
