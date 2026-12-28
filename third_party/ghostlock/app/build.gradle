@@ -215,7 +215,9 @@ tasks.register('buildGhostlockNative') {
     def compiler = new File(ndkBinDir(), "clang++${hostExeSuffix()}")
     def output = new File(nativeBuildDir, 'ghostlock')
     def objectDir = new File(nativeBuildDir, 'obj')
-    def targetConfigDefine = '-DTARGET_CONFIG_H=' + '\\' + '"kernel/target.h' + '\\' + '"'
+    // 直接传引号本身：Linux 上 ProcessBuilder 不经过 shell，\" 会原样传给 clang，
+    // 导致 #include TARGET_CONFIG_H 展开成非法记号；Windows 上 Java 会自行转义还原。
+    def targetConfigDefine = '-DTARGET_CONFIG_H="kernel/target.h"'
     def compileFlags = [
             '-O2', '-flto', '-Wall', '-Wextra', '-Wconversion', '-Wsign-conversion',
             '-Wno-unused-parameter', '-Wno-sign-compare', '-Wno-unused-function',
@@ -223,38 +225,51 @@ tasks.register('buildGhostlockNative') {
     ]
     def linkFlags = ['-fPIE', '-pie', '-pthread', '-flto', '-static-libstdc++']
     doLast {
+        def log = logger
         if (!objectDir.isDirectory() && !objectDir.mkdirs()) {
             throw new GradleException("Could not create GhostLock object directory: ${objectDir}")
         }
         output.parentFile.mkdirs()
+
+        // 通过 Gradle daemon 运行时 inheritIO() 的 stderr 不会出现在 CI 日志里，
+        // 出错只能看到 exit code。这里捕获输出并回显，失败时一并写进异常。
+        def runNative = { String label, List<String> command ->
+            log.lifecycle("${label}: ${command.join(' ')}")
+            def builder = new ProcessBuilder(command)
+                    .directory(nativeRoot)
+                    .redirectErrorStream(true)
+            builder.environment().put('ANDROID_NDK_HOME', ndk.absolutePath)
+            builder.environment().put('NDK_ROOT', ndk.absolutePath)
+            def process = builder.start()
+            def text = process.inputStream.getText('UTF-8')
+            def code = process.waitFor()
+            if (!text.isEmpty()) {
+                text.readLines().each { line -> log.lifecycle("  ${line}") }
+            }
+            return [code, text]
+        }
+
         def objectFiles = []
         nativeSources.each { source ->
             def objectName = source.replace('/', '_') + '.o'
             def objectFile = new File(objectDir, objectName)
             def command = [compiler.absolutePath, '--target=aarch64-linux-android35'] +
                     compileFlags + ['-c', source, '-o', objectFile.absolutePath]
-            logger.lifecycle("Compile GhostLock Native: ${source}")
-            def builder = new ProcessBuilder(command).directory(nativeRoot).inheritIO()
-            builder.environment().put('ANDROID_NDK_HOME', ndk.absolutePath)
-            builder.environment().put('NDK_ROOT', ndk.absolutePath)
-            def process = builder.start()
-            def exitCode = process.waitFor()
+            def result = runNative("Compile GhostLock Native ${source}".toString(), command)
+            def exitCode = result[0] as int
             if (exitCode != 0) {
-                throw new GradleException("GhostLock Native compile failed for ${source} (exit ${exitCode})")
+                throw new GradleException(
+                        "GhostLock Native compile failed for ${source} (exit ${exitCode})\n${result[1]}")
             }
             objectFiles.add(objectFile.absolutePath)
         }
 
         def linkCommand = [compiler.absolutePath, '--target=aarch64-linux-android35'] +
                 objectFiles + linkFlags + ['-o', output.absolutePath]
-        logger.lifecycle('Link GhostLock Native executable')
-        def linkBuilder = new ProcessBuilder(linkCommand).directory(nativeRoot).inheritIO()
-        linkBuilder.environment().put('ANDROID_NDK_HOME', ndk.absolutePath)
-        linkBuilder.environment().put('NDK_ROOT', ndk.absolutePath)
-        def linkProcess = linkBuilder.start()
-        def linkExitCode = linkProcess.waitFor()
+        def linkResult = runNative('Link GhostLock Native executable', linkCommand)
+        def linkExitCode = linkResult[0] as int
         if (linkExitCode != 0) {
-            throw new GradleException("GhostLock Native link failed (exit ${linkExitCode})")
+            throw new GradleException("GhostLock Native link failed (exit ${linkExitCode})\n${linkResult[1]}")
         }
     }
     inputs.files(fileTree(nativeRoot) { include '**/*.c', '**/*.h', '**/*.cpp', '**/*.hpp' },
