@@ -265,14 +265,14 @@ fun PrivilegeWorkbenchScreen(
     val channelLabel = if (AdbLegacyTransport.isLegacy) "ADB 无线端口" else "无线调试"
     val wirelessActivationHint = when {
         selectedMode == WorkbenchMode.Stellar && !wirelessPrivilegeReady ->
-            if (!wirelessDebugEnabled) "需要先激活$channelLabel才能使用 Stellar 模式"
-            else "$channelLabel提权服务未就绪，请点击上方卡片启动"
+            if (!wirelessDebugEnabled) "需要先激活${channelLabel}才能使用 Stellar 模式"
+            else "${channelLabel}提权服务未就绪，请点击上方卡片启动"
         selectedMode == WorkbenchMode.GhostKey && !wirelessPrivilegeReady ->
-            if (!wirelessDebugEnabled) "需要先激活$channelLabel才能使用 GhostKey 模式"
-            else "$channelLabel提权服务未就绪，请点击上方卡片启动"
+            if (!wirelessDebugEnabled) "需要先激活${channelLabel}才能使用 GhostKey 模式"
+            else "${channelLabel}提权服务未就绪，请点击上方卡片启动"
         selectedMode == WorkbenchMode.GhostLock && ghostlockState.shizukuEnabled && !wirelessPrivilegeReady ->
-            if (!wirelessDebugEnabled) "Shizuku 路线需要$channelLabel；未就绪时不会回退，可在设置中关闭 Shizuku 改用基础路线"
-            else "$channelLabel提权服务未就绪；Shizuku 路线不会回退，可在设置中关闭 Shizuku 改用基础路线"
+            if (!wirelessDebugEnabled) "Shizuku 路线需要${channelLabel}；未就绪时不会回退，可在设置中关闭 Shizuku 改用基础路线"
+            else "${channelLabel}提权服务未就绪；Shizuku 路线不会回退，可在设置中关闭 Shizuku 改用基础路线"
         selectedMode == WorkbenchMode.GhostLock && ghostlockState.shizukuEnabled &&
             ghostlockState.shizukuStatus != com.ghostlock.app.domain.model.ShizukuStatus.READY ->
             "Shizuku 执行服务未就绪；点击运行会失败且不会回退，可在设置中关闭 Shizuku 改用基础路线"
