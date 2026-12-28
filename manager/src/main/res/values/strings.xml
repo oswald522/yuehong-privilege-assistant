@@ -382,4 +382,26 @@
     <string name="stellar_tab_activation">Activation</string>
     <string name="stellar_tab_apps">Authorized apps</string>
     <string name="stellar_tab_privilege">Privilege</string>
+
+    <!-- Android 10 wireless ADB (adb tcpip) -->
+    <string name="legacy_detect_adb_port">Find ADB TCP port</string>
+    <string name="legacy_detect_authorization">Check debugging authorization</string>
+    <string name="legacy_tcpip_step_title">Enable ADB TCP port on a computer</string>
+    <string name="legacy_tcpip_step_description">Android 10 has no wireless debugging switch. Run adb tcpip once from a computer.</string>
+    <string name="legacy_tcpip_instructions">1. Connect the phone to a computer with a USB cable and allow USB debugging.\n2. On the computer, run adb tcpip %1$d with the same port as below.\n3. Unplug the cable, then tap the button below.\nWithout the option below, the port is reset after every reboot.</string>
+    <string name="legacy_tcpip_port_label">Port</string>
+    <string name="legacy_tcpip_start_action">Port is open, connect</string>
+    <string name="legacy_tcpip_persist_label">Keep wireless ADB after reboot</string>
+    <string name="legacy_tcpip_persist_hint">Writes persist.adb.tcp.port so no computer is needed after a reboot</string>
+    <string name="legacy_usb_debugging_off">USB debugging is off. Enable it in developer options first.</string>
+    <string name="legacy_authorization_ok">Debugging authorized</string>
+    <string name="legacy_authorization_required">Waiting for authorization on the phone</string>
+    <string name="legacy_auth_step_title">Allow debugging on the phone</string>
+    <string name="legacy_auth_step_description">The ADB port is reachable but this app is not authorized yet. Confirm the \"Allow USB debugging\" dialog on the phone and tick \"Always allow from this computer\" so the authorization survives a reboot.</string>
+    <string name="legacy_auth_tip">If no dialog appears, turn USB debugging off and on again, then tap the button below.</string>
+    <string name="legacy_auth_continue">I allowed it, continue</string>
+    <string name="legacy_auth_timeout">Timed out waiting for authorization. Allow debugging on the phone and try again.</string>
+    <string name="legacy_channel_title">ADB wireless port</string>
+    <string name="legacy_copy_command">Copy command</string>
+    <string name="legacy_command_copied">Command copied</string>
 </resources>

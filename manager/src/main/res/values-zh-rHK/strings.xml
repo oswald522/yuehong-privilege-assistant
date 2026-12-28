@@ -368,4 +368,26 @@
     <string name="install">安裝</string>
     <string name="downloading">下載中</string>
     <string name="download_failed">下載失敗: %s</string>
+
+    <!-- Android 10 無線 ADB（adb tcpip） -->
+    <string name="legacy_detect_adb_port">尋找 ADB 無線埠</string>
+    <string name="legacy_detect_authorization">檢查偵錯授權</string>
+    <string name="legacy_tcpip_step_title">在電腦上開啟 ADB 無線埠</string>
+    <string name="legacy_tcpip_step_description">Android 10 沒有系統無線偵錯開關，需要借助電腦執行一次 adb tcpip。</string>
+    <string name="legacy_tcpip_instructions">① 用數據線把手機連到電腦，並在手機上允許 USB 偵錯。\n② 在電腦終端執行 adb tcpip %1$d，埠與下方保持一致。\n③ 拔掉數據線，回到本頁點擊下方按鈕。\n不勾選下方選項時，重新開機後需要重新執行一次。</string>
+    <string name="legacy_tcpip_port_label">埠</string>
+    <string name="legacy_tcpip_start_action">已開啟，開始連線</string>
+    <string name="legacy_tcpip_persist_label">重新開機後保持無線 ADB</string>
+    <string name="legacy_tcpip_persist_hint">寫入 persist.adb.tcp.port，重新開機後無需再借助電腦</string>
+    <string name="legacy_usb_debugging_off">USB 偵錯未開啟，請先在開發人員選項中開啟</string>
+    <string name="legacy_authorization_ok">偵錯授權已通過</string>
+    <string name="legacy_authorization_required">等待手機授權</string>
+    <string name="legacy_auth_step_title">在手機上允許偵錯</string>
+    <string name="legacy_auth_step_description">已找到 ADB 埠，但本應用仍未獲得授權。請在手機螢幕上的「允許 USB 偵錯」彈窗中點擊允許，並勾選「一律允許使用這台電腦進行偵錯」，這樣重新開機後無需再次授權。</string>
+    <string name="legacy_auth_tip">如果沒有彈出提示，可以關閉再開啟 USB 偵錯，然後點擊下方按鈕重新偵測。</string>
+    <string name="legacy_auth_continue">我已允許，繼續</string>
+    <string name="legacy_auth_timeout">等待手機授權逾時，請在手機上允許偵錯後重試</string>
+    <string name="legacy_channel_title">ADB 無線埠</string>
+    <string name="legacy_copy_command">複製命令</string>
+    <string name="legacy_command_copied">命令已複製</string>
 </resources>

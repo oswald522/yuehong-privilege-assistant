@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -93,6 +92,7 @@ import kotlinx.coroutines.withContext
 import roro.stellar.manager.ui.features.wired.VivoWiredViewModel
 import roro.stellar.manager.ui.features.wired.VivoWiredWorkbenchControls
 import roro.stellar.manager.ui.features.manager.ManagerActivity
+import roro.stellar.manager.adb.AdbLegacyTransport
 import roro.stellar.yuehong.R
 import roro.stellar.yuehong.shell.KernelSuManagerInfo
 import roro.stellar.yuehong.shell.KernelSuManagerSelection
@@ -162,9 +162,7 @@ fun PrivilegeWorkbenchScreen(
     var uhidRootRunning by remember { mutableStateOf(false) }
 
     fun refreshWirelessStatus() {
-        wirelessDebugEnabled = runCatching {
-            Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
-        }.getOrDefault(false)
+        wirelessDebugEnabled = AdbLegacyTransport.isChannelReady(context)
         controller.refreshStatus()
     }
 
@@ -264,21 +262,22 @@ fun PrivilegeWorkbenchScreen(
         StellarStatus.Granted,
         StellarStatus.NeedsPermission,
     )
+    val channelLabel = if (AdbLegacyTransport.isLegacy) "ADB 无线端口" else "无线调试"
     val wirelessActivationHint = when {
         selectedMode == WorkbenchMode.Stellar && !wirelessPrivilegeReady ->
-            if (!wirelessDebugEnabled) "需要先激活无线调试才能使用 Stellar 模式"
-            else "无线调试提权服务未就绪，请点击上方无线调试卡片启动"
+            if (!wirelessDebugEnabled) "需要先激活$channelLabel才能使用 Stellar 模式"
+            else "$channelLabel提权服务未就绪，请点击上方卡片启动"
         selectedMode == WorkbenchMode.GhostKey && !wirelessPrivilegeReady ->
-            if (!wirelessDebugEnabled) "需要先激活无线调试才能使用 GhostKey 模式"
-            else "无线调试提权服务未就绪，请点击上方无线调试卡片启动"
+            if (!wirelessDebugEnabled) "需要先激活$channelLabel才能使用 GhostKey 模式"
+            else "$channelLabel提权服务未就绪，请点击上方卡片启动"
         selectedMode == WorkbenchMode.GhostLock && ghostlockState.shizukuEnabled && !wirelessPrivilegeReady ->
-            if (!wirelessDebugEnabled) "Shizuku 路线需要无线调试；未就绪时不会回退，可在设置中关闭 Shizuku 改用基础路线"
-            else "无线调试提权服务未就绪；Shizuku 路线不会回退，可在设置中关闭 Shizuku 改用基础路线"
+            if (!wirelessDebugEnabled) "Shizuku 路线需要$channelLabel；未就绪时不会回退，可在设置中关闭 Shizuku 改用基础路线"
+            else "$channelLabel提权服务未就绪；Shizuku 路线不会回退，可在设置中关闭 Shizuku 改用基础路线"
         selectedMode == WorkbenchMode.GhostLock && ghostlockState.shizukuEnabled &&
             ghostlockState.shizukuStatus != com.ghostlock.app.domain.model.ShizukuStatus.READY ->
             "Shizuku 执行服务未就绪；点击运行会失败且不会回退，可在设置中关闭 Shizuku 改用基础路线"
         selectedMode == WorkbenchMode.UhidRoot && !wirelessPrivilegeReady ->
-            if (!wirelessDebugEnabled) "UHIDRoot 使用 Stellar 自激活；请先开启无线调试"
+            if (!wirelessDebugEnabled) "UHIDRoot 使用 Stellar 自激活；请先激活$channelLabel"
             else "Stellar 服务未就绪；UHIDRoot 不会回退到其他权限通道"
         else -> null
     }
@@ -651,6 +650,7 @@ private fun WirelessStatus(
     stellarStatus: StellarStatus,
     onStart: () -> Unit,
 ) {
+    val legacyTransport = AdbLegacyTransport.isLegacy
     val connected = wirelessDebugEnabled && (
         stellarStatus == StellarStatus.NeedsPermission || stellarStatus == StellarStatus.Granted
     )
@@ -658,13 +658,16 @@ private fun WirelessStatus(
         connected -> "已连接"
         wirelessDebugEnabled && stellarStatus == StellarStatus.Checking -> "检查中"
         wirelessDebugEnabled -> "未就绪"
+        legacyTransport -> "未就绪"
         else -> "未开启"
     }
     val detail = when {
         wirelessDebugEnabled && stellarStatus == StellarStatus.NeedsPermission -> "提权服务已连接，请完成 Stellar 应用授权"
-        connected -> "无线调试已开启，提权服务已连接"
-        wirelessDebugEnabled && stellarStatus == StellarStatus.Checking -> "无线调试已开启，正在检查提权服务"
-        wirelessDebugEnabled -> "无线调试已开启，但提权服务未就绪"
+        connected -> if (legacyTransport) "ADB 无线端口已就绪，提权服务已连接" else "无线调试已开启，提权服务已连接"
+        wirelessDebugEnabled && stellarStatus == StellarStatus.Checking ->
+            if (legacyTransport) "ADB 无线端口已就绪，正在检查提权服务" else "无线调试已开启，正在检查提权服务"
+        wirelessDebugEnabled -> if (legacyTransport) "ADB 无线端口已就绪，但提权服务未就绪" else "无线调试已开启，但提权服务未就绪"
+        legacyTransport -> "开启 ADB 无线端口后，才能使用依赖 ADB 的提权功能"
         else -> "开启无线调试后，才能使用依赖 ADB 的提权功能"
     }
     val statusColor = when {
@@ -708,7 +711,7 @@ private fun WirelessStatus(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = "无线调试",
+                    text = if (legacyTransport) "ADB 无线端口" else "无线调试",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

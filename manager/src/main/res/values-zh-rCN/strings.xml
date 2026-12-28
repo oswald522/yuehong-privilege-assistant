@@ -381,4 +381,26 @@
     <string name="stellar_tab_activation">激活</string>
     <string name="stellar_tab_apps">授权应用</string>
     <string name="stellar_tab_privilege">提权</string>
+
+    <!-- Android 10 无线 ADB（adb tcpip） -->
+    <string name="legacy_detect_adb_port">查找 ADB 无线端口</string>
+    <string name="legacy_detect_authorization">检查调试授权</string>
+    <string name="legacy_tcpip_step_title">在电脑上开启 ADB 无线端口</string>
+    <string name="legacy_tcpip_step_description">Android 10 没有系统无线调试开关，需要借助电脑执行一次 adb tcpip。</string>
+    <string name="legacy_tcpip_instructions">① 用数据线把手机连到电脑，并在手机上允许 USB 调试。\n② 在电脑终端执行 adb tcpip %1$d，端口与下方保持一致。\n③ 拔掉数据线，回到本页点击下方按钮。\n不勾选下方选项时，重启手机后需要重新执行一次。</string>
+    <string name="legacy_tcpip_port_label">端口</string>
+    <string name="legacy_tcpip_start_action">已开启，开始连接</string>
+    <string name="legacy_tcpip_persist_label">重启后保持无线 ADB</string>
+    <string name="legacy_tcpip_persist_hint">写入 persist.adb.tcp.port，重启后无需再借助电脑</string>
+    <string name="legacy_usb_debugging_off">USB 调试未开启，请先在开发者选项中开启</string>
+    <string name="legacy_authorization_ok">调试授权已通过</string>
+    <string name="legacy_authorization_required">等待手机授权</string>
+    <string name="legacy_auth_step_title">在手机上允许调试</string>
+    <string name="legacy_auth_step_description">已找到 ADB 端口，但本应用还没有获得授权。请在手机屏幕上的「允许 USB 调试」弹窗中点击允许，并勾选「一律允许使用这台计算机进行调试」，这样重启后无需再次授权。</string>
+    <string name="legacy_auth_tip">如果没有弹出提示，可以关闭再开启 USB 调试，然后点击下方按钮重新检测。</string>
+    <string name="legacy_auth_continue">我已允许，继续</string>
+    <string name="legacy_auth_timeout">等待手机授权超时，请在手机上允许调试后重试</string>
+    <string name="legacy_channel_title">ADB 无线端口</string>
+    <string name="legacy_copy_command">复制命令</string>
+    <string name="legacy_command_copied">命令已复制</string>
 </resources>

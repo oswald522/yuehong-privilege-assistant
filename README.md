@@ -22,6 +22,18 @@
 
 各模式的设备兼容性、内核范围和必要前置条件以对应上游及应用中的检查为准。Root 提权可能导致设备重启、临时失去响应或无法启动；仅在自有或明确获授权设备上使用，并提前准备恢复方式。
 
+## Android 10 的无线激活通道
+
+Android 11 起系统提供「无线调试」，Stellar 通过 mDNS 发现端口并使用配对码完成授权。Android 10 没有该开关，也没有配对通道，因此改用 adbd 的 TCP 模式：
+
+1. 在开发者选项中开启「USB 调试」；
+2. 用数据线把手机连到电脑，并在手机上允许该电脑调试；
+3. 在电脑执行 `adb tcpip 5555`（端口可自定义）；
+4. 回到应用点击无线调试卡片：应用会自动发现端口（`service.adb.tcp.port` / `persist.adb.tcp.port`、已配置端口、5555 依次尝试），首次连接需要在手机弹窗中允许本应用调试；
+5. 勾选「重启后保持无线 ADB」时，服务以 shell 身份启动成功后，应用会写入 `persist.adb.tcp.port`，此后重启无需再次借助电脑。
+
+该通道使用明文 adb 协议而不是 TLS，端口与调试授权密钥都属于敏感信息；不要在公共网络上开放该端口，也不要把设备长期暴露给不可信主机。
+
 ## 源码结构
 
 ```text
@@ -67,6 +79,13 @@ Windows 中文路径下使用工程脚本：
 ```
 
 Release 构建使用构建者本机自行创建的 `keystore.properties` 和密钥库；它们不随源码提供。输出位于 `out/apk` 和 `out/mapping`，版本号从根工程 `build.gradle` 读取。公开仓库不附带正式发行登记材料、发行签名配置或私有正式构建入口。
+
+### GitHub Actions
+
+仓库内置 `.github/workflows/android-build.yml`，在 Ubuntu runner 上自动安装 JDK 21、Android SDK（Platform 37.0 / Build Tools 36.0.0 / NDK 29.0.13113456 / CMake 3.22.1）与 Rust `aarch64-linux-android` 目标后执行 `:manager:assembleDebug`，产物以 `dist/*.apk` 上传为构建附件。
+
+- 手动运行：Actions → Build APK → Run workflow，`variant` 可选 `debug` 或 `release`；推送到 `main`/`master`、`v*` tag 与 PR 默认构建 Debug。
+- Release 构建需要在仓库 Secrets 中配置 `KEYSTORE_BASE64`（keystore 文件的 Base64）、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`，工作流会生成临时 `keystore.properties`，不写入仓库。
 
 ## 安全与许可
 

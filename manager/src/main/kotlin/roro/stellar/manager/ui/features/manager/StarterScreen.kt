@@ -44,7 +44,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
@@ -58,8 +61,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import roro.stellar.Stellar
 import roro.stellar.manager.R
+import roro.stellar.manager.adb.AdbAuthTimeoutException
+import roro.stellar.manager.adb.AdbLegacyTransport
 import roro.stellar.manager.adb.AdbMdns
 import roro.stellar.manager.adb.AdbPairingService
 import roro.stellar.manager.adb.AdbWirelessHelper
@@ -75,6 +81,18 @@ import java.net.ConnectException
 import javax.net.ssl.SSLException
 
 private class NotRootedException : Exception("没有 Root 权限")
+
+private fun openDevelopmentSettings(context: Context) {
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+        )
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, context.getString(R.string.cannot_open_dev_options), Toast.LENGTH_SHORT).show()
+    }
+}
 
 enum class StepStatus { PENDING, RUNNING, COMPLETED, ERROR, WARNING }
 
@@ -438,6 +456,138 @@ private fun StepActionContent(
                     ) {
                         Text(stringResource(R.string.grant_permission), Modifier.padding(vertical = 4.dp))
                     }
+                }
+            }
+
+            stringResource(R.string.legacy_tcpip_step_title) -> {
+                var portText by remember { mutableStateOf(viewModel.legacyConfiguredPort().toString()) }
+                var persistPort by remember { mutableStateOf(viewModel.legacyPersistPortEnabled()) }
+                val port = portText.toIntOrNull()?.takeIf { it in 1..65535 }
+                    ?: AdbLegacyTransport.DEFAULT_TCPIP_PORT
+                val command = "adb tcpip $port"
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+
+                Text(
+                    text = stringResource(R.string.legacy_tcpip_instructions, port),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShape.shapes.cardMedium,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = command,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                clipboard.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("adb tcpip", command)
+                                )
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.legacy_command_copied),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        ) {
+                            Icon(
+                                Icons.Filled.ContentCopy,
+                                contentDescription = stringResource(R.string.legacy_copy_command),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = portText,
+                    onValueChange = { value ->
+                        if (value.length <= 5 && value.all { it.isDigit() }) portText = value
+                    },
+                    label = { Text(stringResource(R.string.legacy_tcpip_port_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = persistPort, onCheckedChange = { persistPort = it })
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.legacy_tcpip_persist_label),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.legacy_tcpip_persist_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Button(
+                    onClick = {
+                        viewModel.applyLegacyTcpipSettings(portText.toIntOrNull(), persistPort)
+                        viewModel.continueAfterSetup()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShape.shapes.cardMedium
+                ) {
+                    Text(stringResource(R.string.legacy_tcpip_start_action), Modifier.padding(vertical = 4.dp))
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = { openDevelopmentSettings(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShape.shapes.cardMedium
+                ) {
+                    Text(stringResource(R.string.open_dev_options), Modifier.padding(vertical = 4.dp))
+                }
+            }
+
+            stringResource(R.string.legacy_auth_step_title) -> {
+                Text(
+                    text = stringResource(R.string.legacy_auth_tip),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Button(
+                    onClick = { viewModel.continueAfterSetup() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShape.shapes.cardMedium
+                ) {
+                    Text(stringResource(R.string.legacy_auth_continue), Modifier.padding(vertical = 4.dp))
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = { openDevelopmentSettings(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShape.shapes.cardMedium
+                ) {
+                    Text(stringResource(R.string.open_dev_options), Modifier.padding(vertical = 4.dp))
                 }
             }
 
@@ -992,8 +1142,9 @@ internal class StarterViewModel(
     private val adbWirelessHelper = AdbWirelessHelper()
     private var adbMdns: AdbMdns? = null
     private var detectedPort: Int = 0
+    private var detectedHost: String = host ?: "127.0.0.1"
 
-    private enum class PairingPhase { NONE, ENABLE_WIRELESS, PAIRING }
+    private enum class PairingPhase { NONE, ENABLE_WIRELESS, PAIRING, LEGACY_TCPIP, LEGACY_AUTH }
     private var pairingPhase = PairingPhase.NONE
     private var waitingForLocalNetwork = false
 
@@ -1049,8 +1200,22 @@ internal class StarterViewModel(
             )
         } else {
             listOf(
-                StepData(context.getString(R.string.detect_adb_port), Icons.Filled.Wifi, StepStatus.PENDING, context.getString(R.string.waiting_detect)),
-                StepData(context.getString(R.string.detect_pairing_status), Icons.Filled.VpnKey, StepStatus.PENDING, context.getString(R.string.waiting_detect)),
+                StepData(
+                    context.getString(
+                        if (AdbLegacyTransport.isLegacy) R.string.legacy_detect_adb_port else R.string.detect_adb_port
+                    ),
+                    Icons.Filled.Wifi,
+                    StepStatus.PENDING,
+                    context.getString(R.string.waiting_detect)
+                ),
+                StepData(
+                    context.getString(
+                        if (AdbLegacyTransport.isLegacy) R.string.legacy_detect_authorization else R.string.detect_pairing_status
+                    ),
+                    Icons.Filled.VpnKey,
+                    StepStatus.PENDING,
+                    context.getString(R.string.waiting_detect)
+                ),
                 StepData(context.getString(R.string.connect_adb_service), Icons.Filled.Cable, StepStatus.PENDING, context.getString(R.string.waiting_connect)),
                 StepData(context.getString(R.string.verify_connection), Icons.Filled.VerifiedUser, StepStatus.PENDING, context.getString(R.string.waiting_verify)),
                 StepData(context.getString(R.string.check_existing_service), Icons.Filled.Search, StepStatus.PENDING, context.getString(R.string.waiting_execute)),
@@ -1178,7 +1343,7 @@ internal class StarterViewModel(
                         startProcess()
                     }
                 }
-                PairingPhase.NONE -> {
+                PairingPhase.LEGACY_TCPIP, PairingPhase.LEGACY_AUTH, PairingPhase.NONE -> {
                     _outputLines.value = emptyList()
                     _errorMessage.value = null
                     initializeSteps()
@@ -1187,6 +1352,15 @@ internal class StarterViewModel(
                 }
             }
         }
+    }
+
+    fun legacyConfiguredPort(): Int = AdbLegacyTransport.configuredPort()
+
+    fun legacyPersistPortEnabled(): Boolean = AdbLegacyTransport.isPersistPortEnabled()
+
+    fun applyLegacyTcpipSettings(port: Int?, persist: Boolean) {
+        port?.takeIf { it in 1..65535 }?.let { AdbLegacyTransport.setConfiguredPort(it) }
+        AdbLegacyTransport.setPersistPortEnabled(persist)
     }
 
     fun retry() {
@@ -1235,6 +1409,36 @@ internal class StarterViewModel(
                 }
             }
             _isCompleted.value = true
+            persistLegacyTcpipPort()
+        }
+    }
+
+    /**
+     * 服务已经以 shell 身份运行后，再写入 `persist.adb.tcp.port`，
+     * 让 Android 10 设备重启后 adbd 仍然监听同一端口，无需再次借助电脑。
+     * 通过 Stellar 的 shell 通道执行，即使 adbd 重启也不会影响已启动的服务。
+     */
+    private fun persistLegacyTcpipPort() {
+        if (!AdbLegacyTransport.isLegacy) return
+        if (!AdbLegacyTransport.isPersistPortEnabled()) return
+        val port = detectedPort.takeIf { it in 1..65535 } ?: return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val process = Stellar.newProcess(
+                    arrayOf("sh", "-c", AdbLegacyTransport.persistTcpipPortCommand(port)),
+                    null,
+                    null
+                )
+                val output = process.inputStream.bufferedReader().readText().trim()
+                process.waitFor()
+                Log.i(AppConstants.TAG, "persist.adb.tcp.port 写入结果: $output")
+                if (output.isNotEmpty()) {
+                    addOutputLine("persist.adb.tcp.port = $output")
+                }
+            } catch (e: Throwable) {
+                Log.w(AppConstants.TAG, "写入 persist.adb.tcp.port 失败（不影响本次启动）", e)
+            }
         }
     }
 
@@ -1250,6 +1454,11 @@ internal class StarterViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             launch(Dispatchers.Main) {
                 updateStep(0, StepStatus.RUNNING, context.getString(R.string.detecting_adb_port))
+            }
+
+            if (AdbLegacyTransport.isLegacy) {
+                detectLegacyAdb()
+                return@launch
             }
 
             if (allowTcpIpPort) {
@@ -1291,11 +1500,6 @@ internal class StarterViewModel(
             if (atLeast30) {
                 launch(Dispatchers.Main) {
                     startMdnsDetection()
-                }
-            } else {
-                launch(Dispatchers.Main) {
-                    updateStep(0, StepStatus.WARNING, context.getString(R.string.no_port_detected))
-                    showEnableWirelessAdbStep()
                 }
             }
         }
@@ -1369,6 +1573,70 @@ internal class StarterViewModel(
         _currentStepIndex.value = 1
     }
 
+    /**
+     * Android 10 的无线通道：端口由电脑执行 `adb tcpip <port>` 打开，
+     * 这里只负责发现端口、确认授权状态，并在缺失时给出引导。
+     */
+    private suspend fun detectLegacyAdb() {
+        if (!AdbLegacyTransport.isUsbDebuggingEnabled(context)) {
+            withContext(Dispatchers.Main) {
+                updateStep(0, StepStatus.WARNING, context.getString(R.string.legacy_usb_debugging_off))
+                showLegacyTcpipStep()
+            }
+            return
+        }
+
+        val endpoint = AdbLegacyTransport.findListeningEndpoint()
+        if (endpoint == null) {
+            withContext(Dispatchers.Main) {
+                updateStep(0, StepStatus.WARNING, context.getString(R.string.no_port_detected))
+                showLegacyTcpipStep()
+            }
+            return
+        }
+
+        val (targetHost, port) = endpoint
+        val authorized = adbWirelessHelper.hasAdbPermission(targetHost, port)
+        withContext(Dispatchers.Main) {
+            detectedHost = targetHost
+            detectedPort = port
+            updateStep(0, StepStatus.COMPLETED, context.getString(R.string.port_available, port))
+            if (authorized) {
+                AdbLegacyTransport.setConfiguredPort(port)
+                updateStep(1, StepStatus.COMPLETED, context.getString(R.string.legacy_authorization_ok))
+                delay(300)
+                startAdbSteps()
+            } else {
+                updateStep(1, StepStatus.WARNING, context.getString(R.string.legacy_authorization_required))
+                showLegacyAuthStep()
+            }
+        }
+    }
+
+    private fun showLegacyTcpipStep() {
+        pairingPhase = PairingPhase.LEGACY_TCPIP
+        insertStep(0, StepData(
+            title = context.getString(R.string.legacy_tcpip_step_title),
+            icon = Icons.Filled.Cable,
+            status = StepStatus.RUNNING,
+            description = context.getString(R.string.legacy_tcpip_step_description),
+            needsUserAction = true
+        ))
+        _currentStepIndex.value = 0
+    }
+
+    private fun showLegacyAuthStep() {
+        pairingPhase = PairingPhase.LEGACY_AUTH
+        insertStep(2, StepData(
+            title = context.getString(R.string.legacy_auth_step_title),
+            icon = Icons.Filled.VpnKey,
+            status = StepStatus.RUNNING,
+            description = context.getString(R.string.legacy_auth_step_description),
+            needsUserAction = true
+        ))
+        _currentStepIndex.value = 2
+    }
+
     private fun showPairingSteps() {
         pairingPhase = PairingPhase.PAIRING
         val hasPermission = _hasNotificationPermission.value
@@ -1402,8 +1670,9 @@ internal class StarterViewModel(
             updateStep(connectIndex, StepStatus.RUNNING, context.getString(R.string.connecting_ellipsis))
         }
 
-        val targetHost = host ?: "127.0.0.1"
-        val (shouldChange, newPort) = if (allowTcpIpPort) {
+        val targetHost = detectedHost
+        // Android 10 的端口来自 adb tcpip / persist.adb.tcp.port，切换会导致持久配置失配。
+        val (shouldChange, newPort) = if (allowTcpIpPort && !AdbLegacyTransport.isLegacy) {
             adbWirelessHelper.shouldChangePort(detectedPort)
         } else {
             false to -1
@@ -1501,6 +1770,18 @@ internal class StarterViewModel(
                 if (_isCompleted.value) return@startStellarViaAdb
                 addOutputLine("错误：${error.message}")
                 viewModelScope.launch(Dispatchers.Main) {
+                    if (error is AdbAuthTimeoutException) {
+                        _outputLines.value = emptyList()
+                        _errorMessage.value = null
+                        initializeSteps()
+                        detectedPort = port
+                        updateStep(0, StepStatus.COMPLETED, context.getString(R.string.port_available, port))
+                        updateStep(1, StepStatus.WARNING, context.getString(R.string.legacy_authorization_required))
+                        delay(300)
+                        showLegacyAuthStep()
+                        return@launch
+                    }
+
                     val needsPairing = error is SSLException || error is ConnectException
                     if (needsPairing) {
                         // 配对失败，回到配对步骤

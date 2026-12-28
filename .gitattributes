@@ -1,1 +1,3 @@
 assistant/src/main/assets/yhroot_ksu_activate.sh text eol=lf
+gradlew text eol=lf
+*.sh text eol=lf

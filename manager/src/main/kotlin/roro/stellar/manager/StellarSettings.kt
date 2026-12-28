@@ -11,6 +11,8 @@ object StellarSettings {
     const val BOOT_MODE = "boot_mode"
     const val TCPIP_PORT = "tcpip_port"
     const val TCPIP_PORT_ENABLED = "tcpip_port_enabled"
+    const val LEGACY_TCPIP_PORT = "legacy_tcpip_port"
+    const val LEGACY_PERSIST_TCP_PORT = "legacy_persist_tcp_port"
     const val BOOT_BROADCAST_ACCESSIBILITY_ENABLED = "boot_broadcast_accessibility_enabled"
     const val THEME_MODE = "theme_mode"
     const val DROP_PRIVILEGES = "drop_privileges"

@@ -3,7 +3,6 @@ package roro.stellar.manager.ui.features.manager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -46,6 +45,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import roro.stellar.yuehong.shell.PrivilegeEscalator
 import roro.stellar.yuehong.shell.StellarShellController
+import roro.stellar.manager.adb.AdbLegacyTransport
 import roro.stellar.yuehong.ui.LocalAdbScreen
 import roro.stellar.manager.R
 import roro.stellar.manager.domain.apps.AppsViewModel
@@ -296,14 +296,14 @@ private fun ActivationAndAuthorizationScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val wirelessController = remember { StellarShellController() }
     var wirelessDebugEnabled by remember(context) {
-        mutableStateOf(isWirelessDebugEnabled(context))
+        mutableStateOf(AdbLegacyTransport.isChannelReady(context))
     }
 
     DisposableEffect(lifecycleOwner, wirelessController) {
         wirelessController.register()
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                wirelessDebugEnabled = isWirelessDebugEnabled(context)
+                wirelessDebugEnabled = AdbLegacyTransport.isChannelReady(context)
                 wirelessController.refreshStatus()
             }
         }
@@ -351,10 +351,6 @@ private fun ActivationAndAuthorizationScreen(
         }
     }
 }
-
-private fun isWirelessDebugEnabled(context: Context): Boolean = runCatching {
-    Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
-}.getOrDefault(false)
 
 private sealed class ManagerRoute(val route: String) {
     data object Workspace : ManagerRoute("workspace")

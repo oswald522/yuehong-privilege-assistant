@@ -19,11 +19,18 @@ import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.net.ssl.SSLSocket
 
 private const val TAG = "AdbClient"
+
+/**
+ * 等待设备端确认（Android 10 的「允许 USB 调试」弹窗）的最长时间。
+ * 超时后抛出 [AdbAuthTimeoutException]，由界面提示用户重新授权。
+ */
+private const val CONNECT_TIMEOUT_MS = 45_000
 
 class AdbClient(private val host: String, private val port: Int, private val key: AdbKey) : Closeable {
 
@@ -43,9 +50,20 @@ class AdbClient(private val host: String, private val port: Int, private val key
     fun connect() {
         socket = Socket(host, port)
         socket.tcpNoDelay = true
+        socket.soTimeout = CONNECT_TIMEOUT_MS
         plainInputStream = DataInputStream(socket.getInputStream())
         plainOutputStream = DataOutputStream(socket.getOutputStream())
 
+        try {
+            handshake()
+        } catch (e: SocketTimeoutException) {
+            throw AdbAuthTimeoutException(e)
+        } finally {
+            runCatching { socket.soTimeout = 0 }
+        }
+    }
+
+    private fun handshake() {
         write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
 
         var message = read()
@@ -231,4 +249,3 @@ class AdbClient(private val host: String, private val port: Int, private val key
         }
     }
 }
-

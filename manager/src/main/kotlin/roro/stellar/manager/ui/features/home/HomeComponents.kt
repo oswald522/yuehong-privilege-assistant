@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import roro.stellar.manager.R
+import roro.stellar.manager.adb.AdbLegacyTransport
 import roro.stellar.manager.ui.theme.AppShape
 import roro.stellar.yuehong.shell.StellarStatus
 
@@ -34,6 +35,7 @@ fun StartWirelessAdbCard(
     wirelessDebugEnabled: Boolean,
     stellarStatus: StellarStatus,
     onStartClick: () -> Unit,
+    legacyTransport: Boolean = AdbLegacyTransport.isLegacy,
 ) {
     val connected = wirelessDebugEnabled && (
         stellarStatus == StellarStatus.NeedsPermission || stellarStatus == StellarStatus.Granted
@@ -42,13 +44,19 @@ fun StartWirelessAdbCard(
         connected -> "已连接"
         wirelessDebugEnabled && stellarStatus == StellarStatus.Checking -> "检查中"
         wirelessDebugEnabled -> "未就绪"
+        legacyTransport -> "未就绪"
         else -> "未开启"
     }
     val detail = when {
-        wirelessDebugEnabled && stellarStatus == StellarStatus.NeedsPermission -> "Stellar 服务已连接，请完成应用授权"
-        connected -> "无线调试已开启，Stellar 服务已连接"
-        wirelessDebugEnabled && stellarStatus == StellarStatus.Checking -> "无线调试已开启，正在检查 Stellar 服务"
-        wirelessDebugEnabled -> "无线调试已开启，点击卡片可启动 Stellar 服务"
+        wirelessDebugEnabled && stellarStatus == StellarStatus.NeedsPermission ->
+            if (legacyTransport) "ADB 无线端口已就绪，请完成 Stellar 应用授权" else "Stellar 服务已连接，请完成应用授权"
+        connected ->
+            if (legacyTransport) "ADB 无线端口已就绪，Stellar 服务已连接" else "无线调试已开启，Stellar 服务已连接"
+        wirelessDebugEnabled && stellarStatus == StellarStatus.Checking ->
+            if (legacyTransport) "ADB 无线端口已就绪，正在检查 Stellar 服务" else "无线调试已开启，正在检查 Stellar 服务"
+        wirelessDebugEnabled ->
+            if (legacyTransport) "ADB 无线端口已就绪，点击卡片可启动 Stellar 服务" else "无线调试已开启，点击卡片可启动 Stellar 服务"
+        legacyTransport -> "点击卡片查看 Android 10 的 ADB 无线端口开启方法"
         else -> "点击卡片启动 Stellar 服务并激活无线调试"
     }
     val statusColor = when {
@@ -91,7 +99,9 @@ fun StartWirelessAdbCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.wireless_debugging),
+                    text = stringResource(
+                        if (legacyTransport) R.string.legacy_channel_title else R.string.wireless_debugging
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1

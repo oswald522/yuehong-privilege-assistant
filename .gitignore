@@ -43,6 +43,7 @@ google-services.json
 *.hprof
 
 /out
+dist/
 /.kotlin
 /.gradle-release-home/
 /nul

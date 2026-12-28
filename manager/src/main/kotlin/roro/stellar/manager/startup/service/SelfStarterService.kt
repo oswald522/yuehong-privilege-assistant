@@ -21,6 +21,8 @@ import roro.stellar.manager.AppConstants
 import roro.stellar.manager.R
 import roro.stellar.manager.StellarSettings
 import roro.stellar.manager.adb.AdbKeyException
+import roro.stellar.manager.adb.AdbAuthTimeoutException
+import roro.stellar.manager.adb.AdbLegacyTransport
 import roro.stellar.manager.adb.AdbMdns
 import roro.stellar.manager.adb.AdbWirelessHelper
 import roro.stellar.manager.util.EnvironmentUtils
@@ -86,7 +88,9 @@ class SelfStarterService : Service(), LifecycleOwner {
                 AppConstants.TAG,
                 "使用备用方案: 通过 SystemProperties 获取 ADB 端口（或无线调试设置已关闭）。"
             )
-            val port = EnvironmentUtils.getAdbTcpPort()
+            val port = EnvironmentUtils.getAdbTcpPort().takeIf { it > 0 }
+                ?: AdbLegacyTransport.findListeningPort("127.0.0.1")
+                ?: -1
             if (port > 0) {
                 Log.i(
                     AppConstants.TAG,
@@ -104,6 +108,13 @@ class SelfStarterService : Service(), LifecycleOwner {
     }
 
     private fun changeTcpipPortThenStart(host: String, currentPort: Int) {
+        if (AdbLegacyTransport.isLegacy) {
+            // Android 10 的端口来自 adb tcpip / persist.adb.tcp.port，
+            // 切换端口会让持久配置失效，这里直接沿用当前端口。
+            startStellarViaAdb(host, currentPort)
+            return
+        }
+
         val (shouldChange, newPort) = adbWirelessHelper.shouldChangePort(currentPort)
         if (!shouldChange) {
             startStellarViaAdb(host, currentPort)
@@ -142,6 +153,12 @@ class SelfStarterService : Service(), LifecycleOwner {
             onError = { e ->
                 lifecycleScope.launch(Dispatchers.Main) {
                     when (e) {
+                        is AdbAuthTimeoutException -> Toast.makeText(
+                            applicationContext,
+                            getString(R.string.legacy_auth_timeout),
+                            Toast.LENGTH_LONG
+                        ).show()
+
                         is AdbKeyException -> Toast.makeText(
                             applicationContext,
                             getString(R.string.adb_key_error),
